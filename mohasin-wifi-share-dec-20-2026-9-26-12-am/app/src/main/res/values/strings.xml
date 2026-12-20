@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mohasin WiFi Share</string>
+
+    <!-- Top bar & navigation -->
+    <string name="cd_settings">Open Settings</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_qr_code">Show Wi-Fi QR Code</string>
+    <string name="cd_copy_ssid">Copy Network Name</string>
+    <string name="cd_copy_password">Copy Network Password</string>
+    <string name="cd_copy_proxy">Copy Proxy Address</string>
+    <string name="cd_toggle_password">Toggle password visibility</string>
+    <string name="cd_upgrade">Open Upgrade screen</string>
+    <string name="cd_refresh_devices">Refresh connected devices</string>
+
+    <!-- Dashboard -->
+    <string name="title_dashboard">Mohasin WiFi Share</string>
+    <string name="status_active">Hotspot Active</string>
+    <string name="status_starting">Starting Network…</string>
+    <string name="status_stopping">Stopping…</string>
+    <string name="status_stopped">Hotspot Off</string>
+    <string name="status_error">Unable to Start</string>
+    <string name="action_start_hotspot">Start Wi-Fi Hotspot</string>
+    <string name="action_stop_hotspot">Stop Wi-Fi Hotspot</string>
+    <string name="label_network_name">Network Name (SSID)</string>
+    <string name="label_network_password">Network Password</string>
+    <string name="label_proxy_address">Proxy Address</string>
+    <string name="label_proxy_port">Port</string>
+    <string name="label_upstream_source">Internet Source</string>
+    <string name="label_keep_screen_on">Keep Screen On</string>
+    <string name="label_keep_screen_on_desc">Prevent screen sleep while sharing</string>
+    <string name="label_qr_code">QR Code</string>
+    <string name="label_wps">WPS Push</string>
+    <string name="label_connected_devices">Connected Devices</string>
+    <string name="label_connection_instructions">Connection Instructions</string>
+    <string name="label_upgrade_full">Upgrade to Full Version</string>
+    <string name="label_upgrade_sub">One-time fee · Remove ads &amp; unlock Pro controls</string>
+    <string name="empty_devices_title">No devices connected yet</string>
+    <string name="empty_devices_desc">Connect another device to the Wi-Fi Direct network above and configure its HTTP proxy.</string>
+    <string name="copied_to_clipboard">Copied to clipboard</string>
+
+    <!-- Upstream states -->
+    <string name="source_mobile_data">Mobile Data</string>
+    <string name="source_wifi">Wi-Fi</string>
+    <string name="source_ethernet">Ethernet</string>
+    <string name="source_vpn">VPN</string>
+    <string name="source_offline">No Internet</string>
+
+    <!-- Settings -->
+    <string name="title_settings">Settings</string>
+    <string name="setting_network_name">Network Name</string>
+    <string name="setting_network_password">Network Password</string>
+    <string name="setting_bandwidth">Network Bandwidth</string>
+    <string name="setting_idle_timeout">Idle Timeout</string>
+    <string name="setting_pip_mode">Picture-in-Picture Mode</string>
+    <string name="setting_pip_mode_desc">Shrink to a compact status window when leaving the app while sharing</string>
+    <string name="setting_speed_notif">Usage / Speed Notification</string>
+    <string name="setting_speed_notif_desc">Show live download/upload speed and total data in the notification</string>
+    <string name="setting_privacy_policy">Privacy Policy</string>
+    <string name="setting_privacy_policy_desc">How permissions and local proxy traffic are handled</string>
+    <string name="setting_save">Save</string>
+    <string name="setting_cancel">Cancel</string>
+    <string name="setting_reset_defaults">Reset Defaults</string>
+    <string name="setting_proxy_port">Proxy Port</string>
+
+    <!-- Upgrade -->
+    <string name="title_upgrade">Upgrade to Full Version</string>
+    <string name="upgrade_badge">ONE-TIME FEE</string>
+    <string name="upgrade_headline">Unlock Pro Sharing</string>
+    <string name="upgrade_subhead">Pay once. No subscriptions. All future updates included.</string>
+    <string name="upgrade_buy_button">Buy Full Version</string>
+    <string name="upgrade_restore_button">Check Existing Purchase</string>
+    <string name="upgrade_billing_unconfigured">Google Play Billing requires a Play Console merchant account and product ID (mohasin_wifi_share_pro) to be configured before purchases can complete.</string>
+
+    <!-- Notification channel & actions -->
+    <string name="notif_channel_name">Wi-Fi Sharing Service</string>
+    <string name="notif_channel_desc">Shows live status, proxy address, and optional data speed while sharing</string>
+    <string name="notif_action_stop">Stop</string>
+    <string name="notif_title_active">Mohasin WiFi Share Active</string>
+    <string name="notif_title_starting">Starting Wi-Fi Direct…</string>
+
+    <!-- Privacy Policy -->
+    <string name="privacy_policy_title">Privacy Policy</string>
+    <string name="privacy_policy_body">Mohasin WiFi Share operates entirely on your device.\n\n• Local Traffic Only: The built-in HTTP/HTTPS proxy relays traffic directly between your connected local devices and your phone\'s active internet connection. No traffic is routed through external third-party servers operated by this app.\n\n• Zero Data Collection: The app does not collect, store, upload, or sell browsing history, DNS queries, passwords, or device identifiers.\n\n• Permissions Used:\n  - Nearby Wi-Fi Devices / Location: Required by Android OS strictly to create and manage a Wi-Fi Direct peer-to-peer group.\n  - Notifications &amp; Foreground Service: Keeps the local proxy service running reliably and lets you monitor or stop it anytime.\n  - Network State &amp; Internet: Detects whether Mobile Data or Wi-Fi is active and forwards proxy connections.\n\n• Persistent Settings: Network name, password, bandwidth cap, and preferences are stored only in private local app storage on your device.</string>
+
+    <!-- QR & WPS Dialogs -->
+    <string name="qr_dialog_title">Scan to Connect</string>
+    <string name="qr_dialog_subtitle">Join the Wi-Fi Direct network, then set the proxy below on the client device.</string>
+    <string name="wps_dialog_title">WPS Push Button</string>
+    <string name="wps_unsupported_title">WPS Unavailable on This Android Version</string>
+    <string name="wps_unsupported_body">Google deprecated Wi-Fi Protected Setup (WPS) starting in Android 9/10 for security reasons. On Android 10 and newer, share the network securely using the QR Code or WPA2 password above.</string>
+    <string name="wps_available_body">WPS Push Button (PBC) is supported on this Android version. Triggering WPS opens a brief pairing window for legacy WPS-capable devices.</string>
+    <string name="wps_start_button">Start WPS Pairing</string>
+    <string name="close">Close</string>
+    <string name="error_dismiss">Dismiss</string>
+    <string name="permission_grant_button">Grant Permissions</string>
+</resources>
