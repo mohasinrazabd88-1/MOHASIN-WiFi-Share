@@ -114,12 +114,34 @@ class BuildStatusViewModel(
         }
 
         // If build is actively running on GitHub Actions, resume live polling
-        if (build.status == BuildStatus.BUILDING.name && build.runId != null) {
+        val resumable = build.status == BuildStatus.BUILDING.name ||
+            build.status == BuildStatus.COLLECTING_ARTIFACTS.name
+        if (resumable && build.runId != null) {
             pipelineStartedForId = build.id
             monitorJob?.cancel()
             monitorJob = viewModelScope.launch {
                 val project = container.projectRepository.getProject(projectId) ?: return@launch
                 pollRunUntilDone(project, build.id, build.runId)
+            }
+            return
+        }
+
+        // অ্যাপ বন্ধ/কিল হওয়ায় মাঝপথে আটকে থাকা বিল্ড: চিরকাল "বিল্ড হচ্ছে" না দেখিয়ে ফেল দেখাবে
+        val interruptedStatuses = setOf(
+            BuildStatus.EXTRACTING.name,
+            BuildStatus.PUSHING.name,
+            BuildStatus.SETTING_SECRETS.name,
+            BuildStatus.ADDING_WORKFLOW.name,
+            BuildStatus.BUILDING.name
+        )
+        val ageMs = System.currentTimeMillis() - build.startedAt
+        if (build.status in interruptedStatuses && ageMs > 120_000L) {
+            pipelineStartedForId = build.id
+            viewModelScope.launch {
+                failBuild(
+                    build.id,
+                    "অ্যাপ বন্ধ হয়ে যাওয়ায় বিল্ড মাঝপথে থেমে গেছে। 'আবার বিল্ড' চাপুন অথবা ZIP আবার পুশ করুন।"
+                )
             }
         }
     }
@@ -127,6 +149,9 @@ class BuildStatusViewModel(
     private suspend fun dispatchAndPollExistingBuild(project: ProjectEntity, buildId: Long) {
         _uiState.update { it.copy(isPipelineRunning = true, errorMessage = null, infoMessage = null) }
         try {
+            // পুরোনো রিপোতেও নতুন ওয়ার্কফ্লো (বিল্ড অপশনসহ) নিশ্চিত করা
+            container.gitHubClient.putWorkflowFile(project.repoOwner, project.repoName, project.defaultBranch).getOrThrow()
+            delay(2_500L)
             val prevIds = container.gitHubClient
                 .listWorkflowRuns(project.repoOwner, project.repoName)
                 .getOrDefault(emptyList())
@@ -136,7 +161,8 @@ class BuildStatusViewModel(
             container.gitHubClient.dispatchBuildWorkflow(
                 owner = project.repoOwner,
                 repo = project.repoName,
-                branch = project.defaultBranch
+                branch = project.defaultBranch,
+                inputs = buildInputs()
             ).getOrThrow()
 
             val runId = waitForNewRunId(project, prevIds)
@@ -284,7 +310,8 @@ class BuildStatusViewModel(
             container.gitHubClient.dispatchBuildWorkflow(
                 owner = project.repoOwner,
                 repo = project.repoName,
-                branch = project.defaultBranch
+                branch = project.defaultBranch,
+                inputs = buildInputs()
             ).getOrThrow()
 
             val newRunId = waitForNewRunId(project, previousRunIds)
@@ -316,16 +343,30 @@ class BuildStatusViewModel(
         }
     }
 
+    private fun buildInputs(): Map<String, String> {
+        val types = container.securePreferences.getBuildTypes(projectId)
+        return mapOf(
+            "build_debug" to (if ("debug" in types) "true" else "false"),
+            "build_release" to (if ("release" in types) "true" else "false"),
+            "build_aab" to (if ("aab" in types) "true" else "false")
+        )
+    }
+
     private suspend fun waitForNewRunId(
         project: ProjectEntity,
         previousIds: Set<Long>
     ): Long? {
-        repeat(15) {
+        repeat(20) {
             delay(3_000L)
             val runs = container.gitHubClient
                 .listWorkflowRuns(project.repoOwner, project.repoName)
                 .getOrDefault(emptyList())
-            val found = runs.firstOrNull { it.id !in previousIds }
+            // শুধু আমাদের workflow_dispatch রান ধরবে (প্রজেক্টের নিজের push workflow নয়)
+            val found = runs.firstOrNull { run ->
+                run.id !in previousIds &&
+                    (run.event == null || run.event == "workflow_dispatch") &&
+                    (run.path?.endsWith(WorkflowTemplates.WORKFLOW_FILE_NAME) ?: true)
+            }
             if (found != null) return found.id
         }
         return null
@@ -337,53 +378,83 @@ class BuildStatusViewModel(
         runId: Long
     ) {
         _uiState.update { it.copy(isPipelineRunning = true) }
+        val startedAt = System.currentTimeMillis()
+        var consecutiveErrors = 0
         try {
             while (true) {
-                val run = container.gitHubClient
+                val elapsedMin = (System.currentTimeMillis() - startedAt) / 60_000L
+                if (elapsedMin >= 60L) {
+                    failBuild(
+                        buildId = buildId,
+                        message = "৬০ মিনিটেও বিল্ডের ফলাফল পাওয়া যায়নি। GitHub-এর Actions পেজ দেখুন।",
+                        htmlUrl = _uiState.value.build?.htmlUrl.orEmpty()
+                    )
+                    break
+                }
+
+                val runResult = container.gitHubClient
                     .getWorkflowRun(project.repoOwner, project.repoName, runId)
-                    .getOrNull()
+                val run = runResult.getOrNull()
 
-                if (run != null) {
-                    val jobs = container.gitHubClient
-                        .listWorkflowJobs(project.repoOwner, project.repoName, runId)
-                        .getOrDefault(emptyList())
-                    _uiState.update { it.copy(jobs = jobs) }
-
-                    val activeStepName = jobs.flatMap { it.steps }
-                        .firstOrNull { it.status == "in_progress" }
-                        ?.name
-
-                    val msg = when (run.status) {
-                        "queued" -> "কিউতে অপেক্ষা করছে…"
-                        "in_progress" -> activeStepName?.let { "চলছে: $it" } ?: "বিল্ড চলছে…"
-                        else -> "বিল্ড শেষ হয়েছে"
-                    }
-
+                if (run == null) {
+                    // আগে এখানে ত্রুটি চুপচাপ উপেক্ষা হতো, তাই স্ক্রিন আটকে থাকত
+                    consecutiveErrors++
+                    val reason = runResult.exceptionOrNull()?.message ?: "অজানা ত্রুটি"
+                    val firstLine = reason.lineSequence().first()
                     updateBuildRecord(buildId) {
-                        it.copy(
-                            status = BuildStatus.BUILDING.name,
-                            stepIndex = 4,
-                            stepMessage = msg,
+                        it.copy(stepMessage = "স্ট্যাটাস আনা যাচ্ছে না (চেষ্টা $consecutiveErrors): $firstLine")
+                    }
+                    _uiState.update {
+                        it.copy(errorMessage = "GitHub থেকে বিল্ড স্ট্যাটাস আনা যাচ্ছে না: $reason")
+                    }
+                    delay(6_000L)
+                    continue
+                }
+                if (consecutiveErrors > 0) {
+                    consecutiveErrors = 0
+                    _uiState.update { it.copy(errorMessage = null) }
+                }
+
+                val jobs = container.gitHubClient
+                    .listWorkflowJobs(project.repoOwner, project.repoName, runId)
+                    .getOrDefault(emptyList())
+                _uiState.update { it.copy(jobs = jobs) }
+
+                val activeStepName = jobs.flatMap { it.steps }
+                    .firstOrNull { it.status == "in_progress" }
+                    ?.name
+
+                val msg = when (run.status) {
+                    "queued" -> "কিউতে অপেক্ষা করছে… ($elapsedMin মিনিট)"
+                    "in_progress" ->
+                        (activeStepName?.let { "চলছে: $it" } ?: "বিল্ড চলছে…") + " ($elapsedMin মিনিট)"
+                    else -> "বিল্ড শেষ হয়েছে"
+                }
+
+                updateBuildRecord(buildId) {
+                    it.copy(
+                        status = BuildStatus.BUILDING.name,
+                        stepIndex = 4,
+                        stepMessage = msg,
+                        htmlUrl = run.htmlUrl
+                    )
+                }
+
+                if (run.status == "completed") {
+                    if (run.conclusion == "success") {
+                        collectArtifactsAndFinish(project, buildId, runId, run.htmlUrl)
+                    } else {
+                        val logs = container.gitHubClient
+                            .fetchRunFailureLogs(project.repoOwner, project.repoName, runId)
+                            .getOrDefault("লগ লোড করা যায়নি।")
+                        failBuild(
+                            buildId = buildId,
+                            message = "বিল্ড ফেল হয়েছে (${run.conclusion ?: "failure"})।",
+                            logText = logs,
                             htmlUrl = run.htmlUrl
                         )
                     }
-
-                    if (run.status == "completed") {
-                        if (run.conclusion == "success") {
-                            collectArtifactsAndFinish(project, buildId, runId, run.htmlUrl)
-                        } else {
-                            val logs = container.gitHubClient
-                                .fetchRunFailureLogs(project.repoOwner, project.repoName, runId)
-                                .getOrDefault("লগ লোড করা যায়নি।")
-                            failBuild(
-                                buildId = buildId,
-                                message = "বিল্ড ফেল হয়েছে (${run.conclusion ?: "failure"})।",
-                                logText = logs,
-                                htmlUrl = run.htmlUrl
-                            )
-                        }
-                        break
-                    }
+                    break
                 }
                 delay(6_000L)
             }
@@ -470,6 +541,12 @@ class BuildStatusViewModel(
                     )
                 )
 
+                // পুরোনো রিপোতেও নতুন ওয়ার্কফ্লো (বিল্ড অপশনসহ) নিশ্চিত করা
+
+                container.gitHubClient.putWorkflowFile(project.repoOwner, project.repoName, project.defaultBranch).getOrThrow()
+
+                delay(2_500L)
+
                 val prevIds = container.gitHubClient
                     .listWorkflowRuns(project.repoOwner, project.repoName)
                     .getOrDefault(emptyList())
@@ -479,7 +556,8 @@ class BuildStatusViewModel(
                 container.gitHubClient.dispatchBuildWorkflow(
                     owner = project.repoOwner,
                     repo = project.repoName,
-                    branch = project.defaultBranch
+                    branch = project.defaultBranch,
+                inputs = buildInputs()
                 ).getOrThrow()
 
                 val runId = waitForNewRunId(project, prevIds)

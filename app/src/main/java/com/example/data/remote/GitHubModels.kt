@@ -137,7 +137,8 @@ data class PutSecretRequest(
 )
 
 data class WorkflowDispatchRequest(
-    val ref: String
+    val ref: String,
+    val inputs: Map<String, String> = emptyMap()
 )
 
 data class WorkflowRunsResponse(
@@ -152,6 +153,8 @@ data class WorkflowRun(
     @Json(name = "head_branch") val headBranch: String? = null,
     val status: String = "", // queued, in_progress, completed
     val conclusion: String? = null, // success, failure, cancelled, skipped
+    val event: String? = null, // push, workflow_dispatch ...
+    val path: String? = null, // .github/workflows/xxx.yml
     @Json(name = "html_url") val htmlUrl: String = "",
     @Json(name = "created_at") val createdAt: String? = null,
     @Json(name = "updated_at") val updatedAt: String? = null

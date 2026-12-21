@@ -8,6 +8,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -46,7 +47,12 @@ class GeminiFixService(
             val repoPaths = gitHubClient.listRepoFiles(owner, repo, branch)
                 .getOrDefault(emptyList())
                 .map { it.path }
-                .take(150)
+                .filterNot { path ->
+                    path.startsWith("build/") || path.contains("/build/") ||
+                        path.substringAfterLast('.', "").lowercase() in
+                        setOf("png", "jpg", "jpeg", "webp", "jar", "ttf", "ico", "keystore", "jks")
+                }
+                .take(400)
 
             val trimmedLog = if (buildLog.length > 14_000) buildLog.takeLast(14_000) else buildLog
             val model = securePrefs.getGeminiModel()
@@ -73,13 +79,21 @@ Respond ONLY with strict JSON (no markdown fences) with these exact keys:
 """.trimIndent()
 
             val diagJsonText = callGemini(apiKey, model, diagnosePrompt, jsonMode = true)
-            val diagObj = JSONObject(stripCodeFences(diagJsonText))
+            val diagObj = parseJson(diagJsonText)
             val targetPath = diagObj.optString("filePath").trim()
             val errorCause = diagObj.optString("errorCauseBn")
                 .ifBlank { "বিল্ড লগে ত্রুটি পাওয়া গেছে।" }
 
             if (targetPath.isBlank()) {
                 throw IOException("Gemini সমস্যাওয়ালা ফাইলটি শনাক্ত করতে পারেনি।")
+            }
+
+            // নিরাপত্তা: ওয়ার্কফ্লো ও কীস্টোর ফাইল Gemini বদলাতে পারবে না
+            if (targetPath.startsWith(".github/") ||
+                targetPath.endsWith(".jks") ||
+                targetPath.endsWith(".keystore")
+            ) {
+                throw IOException("এই ফাইলটি ($targetPath) স্বয়ংক্রিয়ভাবে বদলানো নিরাপদ নয়।")
             }
 
             // 3. Fetch the exact current content of that file from GitHub
@@ -114,7 +128,7 @@ Respond ONLY with strict JSON (no markdown fences) with these exact keys:
 """.trimIndent()
 
             val fixJsonText = callGemini(apiKey, model, fixPrompt, jsonMode = true)
-            val fixObj = JSONObject(stripCodeFences(fixJsonText))
+            val fixObj = parseJson(fixJsonText)
             val fixedContent = fixObj.optString("fixedContent")
             val summaryBn = fixObj.optString("summaryBn")
                 .ifBlank { "$targetPath ফাইলটি ঠিক করা হয়েছে।" }
@@ -169,8 +183,13 @@ Respond ONLY with strict JSON (no markdown fences) with these exact keys:
         client.newCall(req).execute().use { resp ->
             val body = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
+                val apiMsg = runCatching {
+                    JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
+                }.getOrDefault("").take(160)
                 val hint = when (resp.code) {
-                    400, 403 -> "Gemini API কী সঠিক নয় বা অনুমতি নেই।"
+                    401, 403 -> "Gemini API কী সঠিক নয় বা অনুমতি নেই।"
+                    404 -> "Gemini মডেলের নাম ভুল ($model)। সেটিংসে মডেল বদলান।"
+                    400 -> "Gemini অনুরোধ গ্রহণ করেনি: $apiMsg"
                     429 -> "Gemini API রেট লিমিট হয়েছে। কিছুক্ষণ পরে চেষ্টা করুন।"
                     else -> "Gemini API ত্রুটি (HTTP ${resp.code})"
                 }
@@ -181,10 +200,19 @@ Respond ONLY with strict JSON (no markdown fences) with these exact keys:
                 ?: throw IOException("Gemini থেকে কোনো উত্তর আসেনি।")
             val first = candidates.optJSONObject(0)
                 ?: throw IOException("Gemini থেকে খালি উত্তর এসেছে।")
+            if (first.optString("finishReason") == "MAX_TOKENS") {
+                throw IOException("ফাইলটি অনেক বড় হওয়ায় Gemini পুরো কোড দিতে পারেনি।")
+            }
             val parts = first.optJSONObject("content")?.optJSONArray("parts")
                 ?: throw IOException("Gemini রেসপন্স পড়তে ব্যর্থ।")
             return parts.optJSONObject(0)?.optString("text").orEmpty()
         }
+    }
+
+    private fun parseJson(raw: String): JSONObject = try {
+        JSONObject(stripCodeFences(raw))
+    } catch (e: JSONException) {
+        throw IOException("Gemini-র উত্তর পড়া যায়নি। আবার চেষ্টা করুন।")
     }
 
     private fun stripCodeFences(raw: String): String {

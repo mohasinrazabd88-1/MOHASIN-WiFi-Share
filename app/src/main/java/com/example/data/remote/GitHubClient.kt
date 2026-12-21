@@ -255,7 +255,8 @@ class GitHubClient(private val securePrefs: SecurePreferences) {
     suspend fun dispatchBuildWorkflow(
         owner: String,
         repo: String,
-        branch: String
+        branch: String,
+        inputs: Map<String, String> = emptyMap()
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             var lastError: IOException? = null
@@ -264,7 +265,7 @@ class GitHubClient(private val securePrefs: SecurePreferences) {
                     owner = owner,
                     repo = repo,
                     workflowId = WorkflowTemplates.WORKFLOW_FILE_NAME,
-                    request = WorkflowDispatchRequest(ref = branch)
+                    request = WorkflowDispatchRequest(ref = branch, inputs = inputs)
                 )
                 if (res.isSuccessful) {
                     return@runCatching

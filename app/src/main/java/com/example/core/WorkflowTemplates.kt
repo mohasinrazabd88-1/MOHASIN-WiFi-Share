@@ -21,6 +21,19 @@ name: Mohasin Builder CI
 
 on:
   workflow_dispatch:
+    inputs:
+      build_debug:
+        description: 'Debug APK'
+        type: string
+        default: 'true'
+      build_release:
+        description: 'Release APK'
+        type: string
+        default: 'true'
+      build_aab:
+        description: 'Play Store AAB'
+        type: string
+        default: 'true'
 
 permissions:
   contents: read
@@ -61,6 +74,7 @@ jobs:
           fi
 
       - name: Decode signing keystore
+        if: ${'$'}{{ github.event.inputs.build_release == 'true' || github.event.inputs.build_aab == 'true' }}
         env:
           KEYSTORE_BASE64: ${'$'}{{ secrets.KEYSTORE_BASE64 }}
         run: |
@@ -68,16 +82,23 @@ jobs:
           ls -lh "${'$'}GITHUB_WORKSPACE/mohasin-release.jks"
 
       - name: Build Debug APK
+        if: ${'$'}{{ github.event.inputs.build_debug == 'true' }}
         run: |
           ${'$'}GRADLE_CMD :app:assembleDebug --no-daemon --stacktrace
 
       - name: Build Signed Release APK & AAB
+        if: ${'$'}{{ github.event.inputs.build_release == 'true' || github.event.inputs.build_aab == 'true' }}
         env:
           KEYSTORE_PASSWORD: ${'$'}{{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${'$'}{{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${'$'}{{ secrets.KEY_PASSWORD }}
+          WANT_RELEASE: ${'$'}{{ github.event.inputs.build_release }}
+          WANT_AAB: ${'$'}{{ github.event.inputs.build_aab }}
         run: |
-          ${'$'}GRADLE_CMD :app:assembleRelease :app:bundleRelease \
+          TASKS=""
+          if [ "${'$'}WANT_RELEASE" = "true" ]; then TASKS="${'$'}TASKS :app:assembleRelease"; fi
+          if [ "${'$'}WANT_AAB" = "true" ]; then TASKS="${'$'}TASKS :app:bundleRelease"; fi
+          ${'$'}GRADLE_CMD ${'$'}TASKS \
             -Pandroid.injected.signing.store.file="${'$'}GITHUB_WORKSPACE/mohasin-release.jks" \
             -Pandroid.injected.signing.store.password="${'$'}KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="${'$'}KEY_ALIAS" \
@@ -89,15 +110,15 @@ jobs:
       - name: Collect build outputs
         run: |
           mkdir -p build_out/debug build_out/release build_out/aab
-          DEBUG_APK=${'$'}(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          DEBUG_APK=${'$'}(find app/build/outputs/apk/debug -name "*.apk" 2>/dev/null | head -n 1 || true)
           if [ -n "${'$'}DEBUG_APK" ]; then
             cp -f "${'$'}DEBUG_APK" build_out/debug/app-debug.apk
           fi
-          RELEASE_APK=${'$'}(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          RELEASE_APK=${'$'}(find app/build/outputs/apk/release -name "*.apk" 2>/dev/null | head -n 1 || true)
           if [ -n "${'$'}RELEASE_APK" ]; then
             cp -f "${'$'}RELEASE_APK" build_out/release/app-release.apk
           fi
-          RELEASE_AAB=${'$'}(find app/build/outputs/bundle/release -name "*.aab" | head -n 1)
+          RELEASE_AAB=${'$'}(find app/build/outputs/bundle/release -name "*.aab" 2>/dev/null | head -n 1 || true)
           if [ -n "${'$'}RELEASE_AAB" ]; then
             cp -f "${'$'}RELEASE_AAB" build_out/aab/app-release.aab
           fi

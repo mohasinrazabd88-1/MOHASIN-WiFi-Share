@@ -97,6 +97,14 @@ class SecurePreferences(context: Context) {
         prefs.edit { putString(KEY_GEMINI_MODEL, model) }
     }
 
+    /** প্রতিটি প্রজেক্টের জন্য বাছাই করা বিল্ড ধরন: debug, release, aab */
+    fun getBuildTypes(projectId: Long): Set<String> =
+        prefs.getStringSet("build_types_$projectId", null)?.toSet() ?: setOf("debug")
+
+    fun setBuildTypes(projectId: Long, types: Set<String>) {
+        prefs.edit { putStringSet("build_types_$projectId", types) }
+    }
+
     fun isDefaultRepoPrivate(): Boolean = prefs.getBoolean(KEY_DEFAULT_PRIVATE, true)
 
     fun setDefaultRepoPrivate(isPrivate: Boolean) {

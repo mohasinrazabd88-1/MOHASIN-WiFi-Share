@@ -37,6 +37,9 @@ data class NewBuildUiState(
     val customProjectName: String = "",
     val isStartingBuild: Boolean = false,
     val preselectedProjectId: Long? = null,
+    val buildDebug: Boolean = true,
+    val buildRelease: Boolean = false,
+    val buildAab: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -221,6 +224,10 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun setBuildDebug(v: Boolean) = _uiState.update { it.copy(buildDebug = v) }
+    fun setBuildRelease(v: Boolean) = _uiState.update { it.copy(buildRelease = v) }
+    fun setBuildAab(v: Boolean) = _uiState.update { it.copy(buildAab = v) }
+
     fun startBuild(onReady: (projectId: Long, buildId: Long) -> Unit) {
         val state = _uiState.value
         val repo = state.selectedRepo
@@ -232,6 +239,11 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
         }
         if (zip == null || !zip.isValid) {
             _uiState.update { it.copy(errorMessage = "বৈধ Android Gradle ZIP ফাইল সিলেক্ট করুন।") }
+            return
+        }
+
+        if (!state.buildDebug && !state.buildRelease && !state.buildAab) {
+            _uiState.update { it.copy(errorMessage = "কমপক্ষে একটি বিল্ড ধরন (Debug / Release / AAB) বাছাই করুন।") }
             return
         }
 
@@ -268,6 +280,11 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
                 )
             }
 
+            container.securePreferences.setBuildTypes(
+                projectId,
+                toTypeSet(state.buildDebug, state.buildRelease, state.buildAab)
+            )
+
             val buildId = container.projectRepository.saveBuild(
                 BuildEntity(
                     projectId = projectId,
@@ -289,6 +306,13 @@ class NewBuildViewModel(private val container: AppContainer) : ViewModel() {
             onReady(projectId, buildId)
         }
     }
+
+    private fun toTypeSet(debug: Boolean, release: Boolean, aab: Boolean): Set<String> =
+        buildSet<String> {
+            if (debug) add("debug")
+            if (release) add("release")
+            if (aab) add("aab")
+        }
 
     private fun filterList(list: List<GitHubRepo>, query: String): List<GitHubRepo> {
         val q = query.trim().lowercase()

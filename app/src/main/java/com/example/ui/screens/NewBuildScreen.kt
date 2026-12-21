@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -496,6 +500,38 @@ fun NewBuildScreen(
                     MessageBanner(text = it, isError = true)
                 }
 
+                // Build type selection (বিল্ডের আগে বাছাই)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "কী কী বিল্ড করবেন?",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        BuildTypeRow(
+                            title = "Debug APK",
+                            subtitle = "টেস্টের জন্য, সবচেয়ে দ্রুত",
+                            checked = state.buildDebug,
+                            onChange = viewModel::setBuildDebug
+                        )
+                        BuildTypeRow(
+                            title = "Release APK",
+                            subtitle = "সাইন করা, সরাসরি ইনস্টলের জন্য",
+                            checked = state.buildRelease,
+                            onChange = viewModel::setBuildRelease
+                        )
+                        BuildTypeRow(
+                            title = "Play Store Bundle (AAB)",
+                            subtitle = "Google Play-তে আপলোডের জন্য",
+                            checked = state.buildAab,
+                            onChange = viewModel::setBuildAab
+                        )
+                    }
+                }
+
                 // Auto keystore info strip
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -503,7 +539,7 @@ fun NewBuildScreen(
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                 ) {
                     Text(
-                        text = "✓ প্রতিটি প্রজেক্টের জন্য আলাদা কীস্টোর নিজে থেকে তৈরি হয়ে GitHub Secrets-এ বসবে এবং Debug APK, Signed Release APK ও AAB বিল্ড হবে।",
+                        text = "✓ প্রতিটি প্রজেক্টের জন্য আলাদা কীস্টোর নিজে থেকে তৈরি হয়ে GitHub Secrets-এ বসবে এবং আপনার বাছাই করা ধরনগুলো বিল্ড হবে।",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(12.dp)
@@ -516,6 +552,7 @@ fun NewBuildScreen(
                     enabled = state.tokenConnected &&
                         state.selectedRepo != null &&
                         state.zipResult?.isValid == true &&
+                        (state.buildDebug || state.buildRelease || state.buildAab) &&
                         !state.isStartingBuild,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -672,5 +709,32 @@ private fun ValidationCheckItem(label: String, passed: Boolean) {
             style = MaterialTheme.typography.bodySmall,
             color = if (passed) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
         )
+    }
+}
+
+
+@androidx.compose.runtime.Composable
+private fun BuildTypeRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onChange(!checked) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onChange)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
