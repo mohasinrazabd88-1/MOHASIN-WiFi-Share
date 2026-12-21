@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Bold geometric uppercase M with tall sides and V center notch -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M33,73 L33,43 L54,61 L75,43 L75,73"
+        android:strokeWidth="8.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Top-right white dot signaling build completion -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M81,26.2A4.3,4.3 0,1 1,80.99,26.2Z" />
+</vector>

@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">Mohasin Builder</string>
+    <string name="splash_brand_top">MOHASIN</string>
+    <string name="splash_brand_bottom">DEVELOPER</string>
+    <string name="splash_loading">লোড হচ্ছে…</string>
+    <string name="cd_app_logo">Mohasin Builder Logo</string>
+    <string name="cd_settings">সেটিংস</string>
+    <string name="cd_back">ফিরে যান</string>
+    <string name="cd_refresh">রিফ্রেশ</string>
+    <string name="cd_copy">কপি করুন</string>
+    <string name="cd_delete">মুছে ফেলুন</string>
+    <string name="cd_visibility_toggle">পাসওয়ার্ড দেখুন বা লুকান</string>
+    <string name="cd_download">ডাউনলোড করুন</string>
+    <string name="cd_new_build">নতুন বিল্ড শুরু করুন</string>
+    <string name="home_title">মোহাসিন বিল্ডার</string>
+    <string name="home_subtitle">অ্যান্ড্রয়েড ক্লাউড বিল্ড স্টুডিও</string>
+    <string name="home_fab_new_build">নতুন বিল্ড</string>
+    <string name="settings_title">সেটিংস</string>
+    <string name="new_build_title">নতুন বিল্ড</string>
+    <string name="build_status_title">লাইভ বিল্ড স্ট্যাটাস</string>
+    <string name="result_title">রেজাল্ট ও ডাউনলোড</string>
+    <string name="file_editor_title">ফাইল এডিটর ও রিপ্লেস</string>
+    <string name="keystore_generator_title">কীস্টোর জেনারেটর</string>
+    <string name="cd_keystore_generator">কীস্টোর জেনারেটর</string>
+</resources>
